@@ -1,0 +1,35 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+!env.example
+*.tfvars
+!terraform.tfvars.example
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+
+# Python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.pyright/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# agentengine generated
+.agentengine/
+.agentic/
+.devcontainer/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Claude Code local state (repo root only)
+/.claude/

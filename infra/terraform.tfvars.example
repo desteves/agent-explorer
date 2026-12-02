@@ -1,0 +1,11 @@
+project_id     = "<24-char Atlas project id>"
+cluster_name   = "<new cluster name>"
+database_names = ["<app database>", "mdb_memory_<project id>", "mdb_store_<project id>"]
+ip_access_list = [] # e.g. ["203.0.113.5/32"]
+cloud_provider = "AWS"
+region         = "US_EAST_1"
+
+# Optional: Atlas service account for `agentengine atlas ...` scripting (MONGODB_ATLAS_CLIENT_ID/SECRET).
+# The Terraform API key needs org-level rights to create service accounts (for example Organization Owner).
+# create_atlas_service_account = true
+# org_id                       = "<24-hex Atlas organization id that owns project_id>"
