@@ -35,7 +35,7 @@ jobs:
     if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     steps:
       - name: Check out
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (Dependabot keeps this pin current)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 (Dependabot keeps this pin current)
         with:
           persist-credentials: false   # the deploy needs no git credentials
 
