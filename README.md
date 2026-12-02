@@ -1,4 +1,4 @@
-# Atlas Agent Engine: local setup, Atlas provisioning, and pre-deploy testing
+# Atlas Agent Engine: setup, Atlas provisioning, testing, and deployment
 
 > **Public Preview setup experience.** MongoDB Atlas Agent Engine is in Public Preview and intended
 > for evaluation and prototyping. This repository records the setup experience **as of 2026-12-01
@@ -7,10 +7,21 @@
 > <https://www.mongodb.com/docs/agentengine> (index for agents: <https://www.mongodb.com/docs/agentengine/llms.txt>).
 
 This repo takes you from nothing to a working Google ADK agent with long-term memory, running locally
-against its own Atlas cluster, with unit and end-to-end tests to run before deploying.
+against its own Atlas cluster, with unit and end-to-end tests, a release flow, and a deployment to the platform.
 
 **Using a coding agent?** Read [AGENTS.md](AGENTS.md) first. It has the rules (secrets, destructive
 commands, what is verified) and the exact commands.
+
+## LLM provider (current and planned)
+
+**Current:** the agent calls models through the **Grove gateway**, an Azure OpenAI-compatible endpoint (Azure API
+Management in front of Azure OpenAI), using LiteLLM (`openai/gpt-4o-mini`, `api_base` read from `OPENAI_BASE_URL`, auth via an
+`api-key` header, key in `LLM_API_KEY`). The gateway URL is treated as a **secret**: it lives in `.env` and as a platform secret,
+not in source. This is specific to this setup; see `src/agent_atlas_agent/llm.py`.
+
+**TODO: switch to OpenRouter.** Planned change: point `llm.py` at OpenRouter's OpenAI-compatible API, change the auth
+header to `Authorization: Bearer`, set a new `LLM_API_KEY` locally and as a platform secret
+(`agentengine secret set`), update the model name, and re-run the unit tests, the e2e suite and a deploy. Not started.
 
 ## What is verified
 
@@ -23,8 +34,8 @@ commands, what is verified) and the exact commands.
 | Lint, types, `agent validate`, 8 unit tests, 5 e2e tests | Verified (e2e: 5 passed in about 185 s) |
 | Isolated-mode e2e (`scripts/e2e.sh --isolated`) | Verified (5 passed in about 203 s, after freeing Docker disk) |
 | Full `scripts/predeploy.sh --isolated` run | Verified: ruff, pyright, `agent validate`, 8 unit tests, 5 isolated e2e (about 194 s) all passed in one run |
-| Deploy to the platform (`agentengine deploy --build`) | Verified 2026-12-02: build succeeded, deployment `v1.0.0 (r2)` reached `succeeded`, all components ready, health `available`. Deployed invoke with the date tool returned correctly. Memory recall in the cloud was **not confirmed** |
-| `scripts/release.sh` (version bump + deploy + tag flow) | **Not run** (syntax-checked only) |
+| Deploy to the platform (`agentengine deploy --build`) | Verified 2026-12-02: build succeeded, deployment `v1.0.0 (r2)` reached `succeeded`, all components ready, health `available`. Deployed invoke with the date tool returned correctly. Deployed memory save and recall verified on `v1.0.1` (a second invoke with the same `user_id` returned the saved favorite color) |
+| `scripts/release.sh patch` (gate, bump, commit, confirm, deploy, tag) | Verified 2026-12-02: gate passed (8 unit, 5 isolated e2e), bumped to 1.0.1, deployed as `v1.0.1 (r3)` (`succeeded`), tag `v1.0.1` created. Deployed smoke test of 1.0.1 passed (date tool, memory recall) |
 | GitHub Actions deploy (`.github/`) | **Not run**: dry run and `jq` filters tested locally; no credentials or workspace yet |
 
 ## Repository layout
@@ -32,6 +43,7 @@ commands, what is verified) and the exact commands.
 ```
 README.md                  this guide
 AGENTS.md                  instructions for coding agents (CLAUDE.md is a symlink to it)
+CONTRIBUTING.md, SECURITY.md, .editorconfig, .github/ (PR and issue templates, dependabot, workflow)
 infra/                     Terraform: M10 cluster + scoped database user (+ optional IP access list)
 atlas-agent/               agentengine project (project-config.yaml, memory settings)
   agents/atlas-agent/      the agent: Google ADK + Python, memory on
@@ -40,7 +52,7 @@ atlas-agent/               agentengine project (project-config.yaml, memory sett
     tests/e2e/             tests against the running local stack
     scripts/e2e.sh         run the e2e suite
     scripts/predeploy.sh   the full pre-deploy gate
-    scripts/release.sh     gate, bump version, commit, confirm, deploy, tag (not run)
+    scripts/release.sh     gate, bump version, commit, confirm, deploy, tag
 .github/workflows/deploy.yml        deploy from GitHub Actions on a release tag (not run)
 .github/scripts/agentengine-deploy.sh   the pipeline logic (archive, build, deploy, verify)
 ```
@@ -170,7 +182,7 @@ curl -s -o /dev/null -w "%{http_code}\n" <base url>/chat/completions -H "api-key
   -H "Content-Type: application/json" -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
-The gateway used here (Azure API Management) returned 200 for the `api-key` header and 401 for
+The Grove gateway used here (Azure API Management) returned 200 for the `api-key` header and 401 for
 `Authorization: Bearer` and `Ocp-Apim-Subscription-Key`. The model call itself is configured in
 `atlas-agent/agents/atlas-agent/src/agent_atlas_agent/llm.py`.
 
@@ -180,6 +192,7 @@ Configure `atlas-agent/agents/atlas-agent/.env` (gitignored; `env.example` lists
 MONGODB_URI=<from terraform output>
 VOYAGE_API_KEY=<voyage key>
 LLM_API_KEY=<llm key>
+OPENAI_BASE_URL=<llm gateway base url; treated as a secret>
 ```
 
 In `dev.yaml`, use the Atlas cluster instead of a local MongoDB container:
@@ -240,7 +253,7 @@ The platform does not keep your git history, so the git tag is what maps a deplo
   memory extraction needs `LLM_API_KEY` and `VOYAGE_API_KEY` at project scope):
   ```bash
   cd "$REPO_ROOT/atlas-agent/agents/atlas-agent"
-  grep -E '^(LLM_API_KEY|VOYAGE_API_KEY|MONGODB_URI)=' .env | agentengine secret set --from-file - --on-empty error
+  grep -E '^(LLM_API_KEY|VOYAGE_API_KEY|MONGODB_URI|OPENAI_BASE_URL)=' .env | agentengine secret set --from-file - --on-empty error
   ```
 - Deploy's pre-check needs a valid `network.egress` policy in `agent.yaml`, and a linked Atlas cluster whose
   `MONGODB_URI` secret matches a live cluster (`agentengine atlas setup`; add `--yes` to accept the Atlas defaults and IP access-list changes without prompts). Add the deployed runtime's egress IPs to
@@ -261,12 +274,19 @@ The platform does not keep your git history, so the git tag is what maps a deplo
 
 `scripts/release.sh <patch|minor|major>` automates steps 1 to 5 and 7 locally (clean-tree check, gate, bump,
 commit, a **confirmation prompt** before deploying, then the tag only after the deploy succeeds). It never pushes.
-It has not been run; read it before using it.
+Run once on 2026-12-02 (see the verified table). Read it before using it.
 
 ```bash
 cd "$REPO_ROOT/atlas-agent/agents/atlas-agent"
 scripts/release.sh patch
 ```
+
+**Timing (measured once, 2026-12-02):** the isolated gate takes about 5 minutes (e2e about 163 s plus stack start). The platform
+Docker build itself is about 2.5 minutes: dependency install about 38 s (`Resolved 251 packages in 2ms`, from the archive's
+`uv.lock`), then about 100 s copying and exporting large layers (the virtualenv and bundled Python). Total deploy wall time is
+longer than the image build; the rest is outside the build log (executor start, rollout). Look at a build with
+`agentengine build list` and `agentengine build logs <build id>`. Build labels ending in `-dirty` mean the archive held
+uncommitted changes, so commit before releasing.
 
 **Version facts:**
 - Deployments report the declared version plus a revision, for example `v0.1.0 (r1)`.
@@ -289,7 +309,7 @@ An alternative to deploying from your laptop with the CLI. It implements the pla
 agent directory, uploads it, builds it, deploys the build, and checks that **that** deployment is healthy. It authenticates
 with a project-scoped **service account** (not your personal login). **Not run yet**: every identifier below is a placeholder.
 
-Files: `.github/workflows/deploy.yml` (trigger, permissions, approval gate) and `.github/scripts/agentengine-deploy.sh`
+Files: `.github/workflows/deploy.yml` (trigger, permissions, approval gate), `.github/dependabot.yml` (action pin updates) and `.github/scripts/agentengine-deploy.sh`
 (the logic; lint it and dry-run it locally). A release tag `v<x.y.z>` or a manual run on `main` triggers a deploy.
 
 **One-time setup**
@@ -343,9 +363,9 @@ cd "$REPO_ROOT" && DRY_RUN=1 AGENTENGINE_PROJECT_ID=x AGENTENGINE_WORKSPACE_ID=x
 ```
 
 **Known gaps and assumptions**
-- `actions/checkout@v4` is not pinned to a commit SHA (marked `TODO`); pin it, ideally with Dependabot for actions.
+- `actions/checkout` is pinned to a commit SHA (the `v4` tag as of 2026-12-02); `.github/dependabot.yml` keeps it current once the repo is on GitHub.
 - Deployment status values other than `successful` (`failed`, `rolled_back`, `cancelled`) are assumed from the CLI docs; the CI/CD page only shows `successful`.
-- `uv.lock` is gitignored here, so CI builds re-resolve dependencies each time (`lockfile_mode: re-resolved`). Commit the lock file for reproducible builds.
+- `uv.lock` is gitignored here. A CLI deploy still uploads it (it is in the archive), but a GitHub Actions checkout does not have it, so CI builds would re-resolve dependencies. Commit the lock file for reproducible CI builds.
 - The CI/CD page says not to declare the platform's SDK packages in `pyproject.toml`; the generated template does list
   `agent-engine-runner-shared` and `agent-engine-sdk-adk`. Unverified whether that matters for archive builds.
 - The archive includes `tests/` and `scripts/` (excludes `.venv`, `.env*`, `.git`, caches, `.agentengine`).
@@ -381,6 +401,8 @@ This deletes the cluster and its data. `agentengine dev stop` stops local contai
 
 ## Security
 
+- This project is licensed under the [Apache License 2.0](LICENSE).
+- The LLM gateway URL (`OPENAI_BASE_URL`) is treated as a secret: keep it out of source, logs and chat. Its hostname still appears in `agent.yaml` (egress policy) and `project-config.yaml` (memory extraction), which the platform needs as plain values.
 - Never commit `.env` files, `terraform.tfvars`, or Terraform state (state holds the generated database password).
   They are in `.gitignore`. Use a remote backend with encryption for shared state.
 - Pass keys through the environment or `.env`, never as command-line literals you save in docs or history.

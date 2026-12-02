@@ -83,8 +83,18 @@ def test_build_llm_requires_api_key(monkeypatch):
         build_llm()
 
 
+def test_build_llm_requires_base_url(monkeypatch):
+    from agent_atlas_agent.llm import build_llm
+
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    with pytest.raises(RuntimeError, match="OPENAI_BASE_URL"):
+        build_llm()
+
+
 def test_build_llm_with_key_builds(monkeypatch):
     from agent_atlas_agent.llm import build_llm
 
     monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://llm.example.invalid/v1")
     assert build_llm() is not None

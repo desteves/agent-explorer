@@ -10,10 +10,16 @@ cluster (Terraform), and tests. It documents the **Public Preview** setup experi
 only the pages you need before trusting remembered CLI flags. README.md lists what is verified and what is not.
 Never claim something works that README marks "not run".
 
+## LLM provider
+
+The agent currently uses the **Grove gateway** (Azure OpenAI-compatible, `api-key` header, `LLM_API_KEY`) through LiteLLM in
+`llm.py`. **TODO: move to OpenRouter** (Bearer auth, new key and model name; update the platform secret). Until then, do not assume
+OpenRouter or plain OpenAI settings.
+
 ## Hard rules
 
 1. **Never print, log, commit, or paste secrets.** That covers `LLM_API_KEY`, `VOYAGE_API_KEY`,
-   `MONGODB_URI` (contains a password), Atlas API keys, and Terraform state. Mask before showing output
+   `OPENAI_BASE_URL` (the LLM gateway URL), `MONGODB_URI` (contains a password), Atlas API keys, and Terraform state. Mask before showing output
    (for example `sed -E 's#(://[^:]+:)[^@/]+@#\1<pw>@#g'`). Write secrets straight into gitignored files; do not echo them.
    If the user pastes a secret into chat, do not repeat it, and tell them to rotate it.
 2. **Never commit** `.env`, `.env.*` (except `*.example`), `terraform.tfvars`, `*.tfstate*`, `.terraform/`, `.venv/`, `.agentengine/`.
