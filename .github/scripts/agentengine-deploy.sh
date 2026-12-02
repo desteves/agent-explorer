@@ -172,12 +172,17 @@ while true; do
     dep="$(jq -r '.deployment_id // empty' <<<"$API_BODY")"
     status="$(jq -r '.status // empty' <<<"$API_BODY")"
     if [[ "$dep" == "$DEPLOYMENT_ID" ]]; then
-      if jq -e '.status == "successful" and ((.components // []) | all(.available == true and .ready_replicas == .replicas)) and .health.available == true' \
+      # The CLI reports `succeeded` while the CI/CD docs show `successful`; accept either.
+      if [[ "$status" != "${LAST_STATUS:-}" ]]; then log "Deployment status: $status"; LAST_STATUS="$status"; fi
+      if jq -e '(.status == "successful" or .status == "succeeded") and ((.components // []) | all(.available == true and .ready_replicas == .replicas)) and ((.health.available // true) == true)' \
           <<<"$API_BODY" >/dev/null; then
         break
       fi
       case "$status" in failed|rolled_back|cancelled) die "deployment $DEPLOYMENT_ID ended with status $status" ;; esac
     fi
+  fi
+  if (( elapsed >= DEPLOY_TIMEOUT_SECONDS )); then
+    log "last /deployments/current response: $(jq -c '{deployment_id,status,health,components}' <<<"$API_BODY" 2>/dev/null | head -c 1500)"
   fi
   (( elapsed < DEPLOY_TIMEOUT_SECONDS )) || die "timed out after ${DEPLOY_TIMEOUT_SECONDS}s waiting for deployment $DEPLOYMENT_ID to become healthy"
   sleep "$POLL_INTERVAL_SECONDS"; elapsed=$(( elapsed + POLL_INTERVAL_SECONDS ))

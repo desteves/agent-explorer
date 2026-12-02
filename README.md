@@ -386,7 +386,7 @@ cd "$REPO_ROOT" && DRY_RUN=1 AGENTENGINE_PROJECT_ID=x AGENTENGINE_WORKSPACE_ID=x
 **Known gaps and assumptions**
 - `actions/checkout` is pinned to a commit SHA and kept current by `.github/dependabot.yml` (it bumped it to v7.0.1 to clear the Node 20 deprecation warning).
 - The CI/CD docs' upload example omits a header the presigned URL requires: the PUT must send `If-None-Match: *` (signed headers are `host;if-none-match`), or S3 returns `403 SignatureDoesNotMatch`.
-- Deployment status values other than `successful` (`failed`, `rolled_back`, `cancelled`) are assumed from the CLI docs; the CI/CD page only shows `successful`.
+- Deployment status: the CI/CD page shows `successful` but the CLI shows `succeeded`; the script accepts both. `failed`, `rolled_back` and `cancelled` are assumed terminal failures from the CLI docs.
 - `uv.lock` is gitignored here. A CLI deploy still uploads it (it is in the archive), but a GitHub Actions checkout does not have it, so CI builds would re-resolve dependencies. Commit the lock file for reproducible CI builds.
 - The CI/CD page says not to declare the platform's SDK packages in `pyproject.toml`; the generated template does list
   `agent-engine-runner-shared` and `agent-engine-sdk-adk`. Unverified whether that matters for archive builds.
