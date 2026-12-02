@@ -119,8 +119,10 @@ UP_CODE="$(curl -sS -o "$WORK_DIR/upload-response" -w '%{http_code}' -X PUT --up
   -H 'Content-Type: application/gzip' "$UPLOAD_URL" || true)"
 if [[ "$UP_CODE" != 200 ]]; then
   # S3-style error bodies name the cause (SignatureDoesNotMatch, AccessDenied, ExpiredToken); they contain no credentials.
-  log "upload response (HTTP ${UP_CODE}): $(sed -n 's#.*<Code>\(.*\)</Code>.*#\1#p' "$WORK_DIR/upload-response" | head -c 200)"
-  log "canonical request S3 computed: $(sed -n 's#.*<CanonicalRequest>\(.*\)</CanonicalRequest>.*#\1#p' "$WORK_DIR/upload-response" | sed 's/&#10;/ | /g' | head -c 1800)"
+  UP_BODY="$(tr '\n' ' ' < "$WORK_DIR/upload-response")"
+  log "upload response (HTTP ${UP_CODE}): $(sed -n 's#.*<Code>\([^<]*\)</Code>.*#\1#p' <<<"$UP_BODY" | head -c 200)"
+  log "canonical request S3 computed: $(sed -n 's#.*<CanonicalRequest>\(.*\)</CanonicalRequest>.*#\1#p' <<<"$UP_BODY" | sed 's/&#10;/ | /g' | head -c 1800)"
+  log "signed headers: $(sed -n 's#.*<SignedHeaders>\([^<]*\)</SignedHeaders>.*#\1#p' <<<"$UP_BODY" | head -c 300)"
   die "archive upload failed (HTTP ${UP_CODE}; the presigned URL may have expired; re-run)"
 fi
 
