@@ -114,9 +114,10 @@ UPLOAD_URL="$(jq -r '.upload_url' <<<"$API_BODY")"
 mask "$UPLOAD_URL"
 log "Build record: $BUILD_ID"
 
-# The presigned URL is the credential: no Authorization header on the upload.
+# The presigned URL is the credential: no Authorization header on the upload. It is signed with
+# SignedHeaders=host;if-none-match, so the PUT must send `If-None-Match: *` (the docs example omits it).
 UP_CODE="$(curl -sS -o "$WORK_DIR/upload-response" -w '%{http_code}' -X PUT --upload-file "$ARCHIVE" \
-  -H 'Content-Type: application/gzip' "$UPLOAD_URL" || true)"
+  -H 'Content-Type: application/gzip' -H 'If-None-Match: *' "$UPLOAD_URL" || true)"
 if [[ "$UP_CODE" != 200 ]]; then
   # S3-style error bodies name the cause (SignatureDoesNotMatch, AccessDenied, ExpiredToken); they contain no credentials.
   UP_BODY="$(tr '\n' ' ' < "$WORK_DIR/upload-response")"
