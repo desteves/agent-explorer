@@ -326,6 +326,12 @@ Files: `.github/workflows/deploy.yml` (trigger, permissions, approval gate), `.g
    agentengine service-account create ci-pipeline --base-url https://agentengine.mongodb.com --project-id <project-id> --role PROJECT_OWNER \
      --description "CI pipeline" --secret-expires-in 720h
    ```
+   **IP access list gotcha:** the account is created locked to the IP you created it from (`service-account get <client-id>
+   --project-id <project-id> --json` shows `ip_access_list`). GitHub-hosted runners use other IPs, and every API call from the
+   runner then fails with `401 INVALID_TOKEN`, even though the token exchange succeeds. There is no `service-account update`
+   command, so lift the restriction in the Agent Engine UI (Project > Service accounts) or recreate the account with
+   `--ip-access-list`. GitHub publishes about 5,600 IPv4 ranges (`https://api.github.com/meta`, key `actions`) that change often,
+   so an allow-list is impractical; use a self-hosted runner with a fixed IP if you need a real restriction.
    Verify the account before storing it in GitHub. This exchanges the credentials for a token (curl prompts for the secret
    without echoing it) and makes one authenticated read of the project; a JSON project document means it works:
    ```bash
@@ -401,6 +407,7 @@ cd "$REPO_ROOT" && DRY_RUN=1 AGENTENGINE_PROJECT_ID=x AGENTENGINE_WORKSPACE_ID=x
 | `create` / CLI: `x509: OSStatus -26276` | Local proxy or sandbox breaking TLS | Run in a normal terminal; the CLI still works |
 | `auth login`: `bind: operation not permitted` | Sandbox blocks local ports | Run it in your own terminal |
 | Installer: `curl (22) 403` | Network blocks `release-assets.githubusercontent.com` | Allow that host |
+| Workflow: token exchange succeeds, then `archive-init` (and other API calls) return `401 INVALID_TOKEN`, while the same token works from your laptop | The service account's IP access list is locked to the IP it was created from | See the IP access list note in section 8: remove the restriction in the UI or recreate the account |
 | `deploy --build` ends with `session expired; automatic re-login failed` while `Deploying…` | Network dropped or the laptop slept while the CLI followed the deploy; the deployment keeps running on the platform | `agentengine auth login --timeout 5m`, then `agentengine deploy get <deployment id>` (id is printed at start). Do not re-run `--build` until you have checked it |
 | `deploy` fails in Deploy setup: `Atlas egress precondition failed: Atlas network access for this project is not ready yet` | Atlas project IP access / egress sync is still propagating after `atlas setup` (preview; first seen 2026-12-01, cause not confirmed) | Wait a few minutes and retry `agentengine deploy --build`. Check `agentengine atlas status`; if not synced, `agentengine atlas setup-ip-access --json` (expects `{"configured": true}`; needs `MONGODB_ATLAS_CLIENT_ID`/`MONGODB_ATLAS_CLIENT_SECRET`, see section 4), then retry. Still failing after about 15 min: contact MongoDB support |
 
