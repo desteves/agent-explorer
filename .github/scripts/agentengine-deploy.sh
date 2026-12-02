@@ -98,6 +98,15 @@ fail_api() { die "$1 failed: HTTP $API_STATUS: $API_BODY"; }
 INIT_BODY="$(jq -n --arg label "$BUILD_LABEL" --arg sha "$COMMIT_SHA" --arg branch "$BRANCH" \
   '{label: $label, git_info: {commit_sha: $sha, branch: $branch, dirty: false}, build_target: {subdirectory: ""}, auto_deploy: false}')"
 api POST /builds/archive-init "$INIT_BODY"
+if [[ "$API_STATUS" == "401" ]]; then
+  # Diagnostics for auth failures: token claims (never the token) and a read call with the same header.
+  log "diagnostics: token claims (token not shown)"
+  sed 's/^Authorization: Bearer //' "$HEADER_FILE" \
+    | jq -cR 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | {iss,aud,sub,iat,exp,now: now}' >&2 \
+    || log "(token is not a decodable JWT)"
+  DIAG_CODE="$(curl -sS -o /dev/null -w '%{http_code}' -H "@$HEADER_FILE" "$WS_URL/builds" || true)"
+  log "diagnostics: GET builds with the same token -> HTTP ${DIAG_CODE}"
+fi
 [[ "$API_STATUS" == "201" ]] || fail_api "archive-init (a 409 UNSUPPORTED_SOURCE_TYPE means the workspace is GitHub-connected; use an archive-source workspace)"
 BUILD_ID="$(jq -r '.build_id' <<<"$API_BODY")"
 UPLOAD_URL="$(jq -r '.upload_url' <<<"$API_BODY")"

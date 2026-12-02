@@ -321,11 +321,24 @@ Files: `.github/workflows/deploy.yml` (trigger, permissions, approval gate), `.g
    cd "$REPO_ROOT/atlas-agent/agents/atlas-agent"
    agentengine init --org-id <org-id> --project-id <project-id>
    ```
-2. **Service account** for the pipeline (the secret is shown **once**; rotate with `agentengine service-account rotate`):
+2. **Service account** for the pipeline (the secret is shown **once**; rotate with `agentengine service-account rotate <client-id> --project-id <project-id>`):
    ```bash
-   agentengine service-account create ci-pipeline --project-id <project-id> --role PROJECT_OWNER \
+   agentengine service-account create ci-pipeline --base-url https://agentengine.mongodb.com --project-id <project-id> --role PROJECT_OWNER \
      --description "CI pipeline" --secret-expires-in 720h
    ```
+   Verify the account before storing it in GitHub. This exchanges the credentials for a token (curl prompts for the secret
+   without echoing it) and makes one authenticated read of the project; a JSON project document means it works:
+   ```bash
+   CLIENT_ID='<client-id>'
+   curl --fail-with-body --silent --show-error --user "$CLIENT_ID" --data grant_type=client_credentials \
+     "${AGENTENGINE_API_BASE_URL:-https://agentengine.mongodb.com}/api/v1/oauth/token" | \
+   jq -er '"Authorization: Bearer " + .access_token' | \
+   curl --fail-with-body --silent --show-error --header @- \
+     "${AGENTENGINE_API_BASE_URL:-https://agentengine.mongodb.com}/api/v1/projects/<project-id>"
+   ```
+   A paired Atlas service account is created along with a `PROJECT_OWNER` account (the CLI asks first; `--enable-atlas-pairing`
+   answers for scripts). The secret is shown once, in the top-level `client_secret` field of the `--json` output (not `service_account.active_secret.masked_value`, which is a masked copy): rotate with `agentengine service-account rotate <client-id> --project-id <project-id>`; the old secret
+   works for up to 7 days unless you rotate again. If a secret is ever pasted into chat or a ticket, rotate twice.
 3. **Platform secrets and Atlas link** as in section 7 (the `secret set --from-file -` import and `atlas setup`). The
    pipeline does not read your `.env`.
 4. **GitHub settings** (Settings > Secrets and variables > Actions). Variables are not secret; the client id and secret go in
