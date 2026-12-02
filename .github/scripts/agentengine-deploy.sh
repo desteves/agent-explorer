@@ -115,8 +115,13 @@ mask "$UPLOAD_URL"
 log "Build record: $BUILD_ID"
 
 # The presigned URL is the credential: no Authorization header on the upload.
-curl -sS --fail-with-body -X PUT --upload-file "$ARCHIVE" -H 'Content-Type: application/gzip' "$UPLOAD_URL" >/dev/null \
-  || die "archive upload failed (the presigned URL may have expired; re-run)"
+UP_CODE="$(curl -sS -o "$WORK_DIR/upload-response" -w '%{http_code}' -X PUT --upload-file "$ARCHIVE" \
+  -H 'Content-Type: application/gzip' "$UPLOAD_URL" || true)"
+if [[ "$UP_CODE" != 200 ]]; then
+  # S3-style error bodies name the cause (SignatureDoesNotMatch, AccessDenied, ExpiredToken); they contain no credentials.
+  log "upload response (HTTP ${UP_CODE}): $(head -c 600 "$WORK_DIR/upload-response" | tr -d '\n')"
+  die "archive upload failed (HTTP ${UP_CODE}; the presigned URL may have expired; re-run)"
+fi
 
 # --- 5. start (handle the duplicate-build guard) -----------------------------------------------
 api POST "/builds/$BUILD_ID/start"
