@@ -7,5 +7,5 @@ None of them belong in git, issues, pull requests, logs or chat.
   not a public issue. If a secret was exposed, rotate it first, then report.
 - **Never commit** `.env`, `.env.*` (except `*.example`), `terraform.tfvars`, `*.tfstate*`, `.terraform/`,
   `.venv/`, `.agentengine/`. They are in `.gitignore`.
-- Deploy credentials live only in the GitHub `production` environment. See
+- Deploy credentials live only in GitHub Actions secrets (no approval gate on this plan: a tag push or manual run deploys). See
   [README section 8](README.md#8-deploy-from-github-actions-cicd) and [AGENTS.md](AGENTS.md).

@@ -29,7 +29,7 @@ OpenRouter or plain OpenAI settings.
 4. **Do not work around sandbox or permission blocks.** If a command fails because the environment blocks it
    (Docker socket, local ports, TLS, network hosts), say so and give the user the exact command to run.
 5. **Start every `cd` from `$REPO_ROOT`** in commands you show the user (for example `cd "$REPO_ROOT/infra"`), never a relative path or a hardcoded personal path; terminal tabs start in different directories.
-6. **Never trigger or edit the deploy workflow's behavior casually.** Pushing a `v*.*.*` tag deploys to the live agent. Do not create tags, push, or run the workflow unless the user asks. Service-account credentials live only in the GitHub `production` environment; never write them to files or print them.
+6. **Never trigger or edit the deploy workflow's behavior casually.** Pushing a `v*.*.*` tag deploys to the live agent. Do not create tags, push, or run the workflow unless the user asks. Service-account credentials live only in GitHub Actions secrets (repository secrets here; an environment where the plan allows it); never write them to files or print them.
 7. Do not weaken `database_names`/roles or widen `ip_access_list` (for example `0.0.0.0/0`) without asking.
 
 ## Commands

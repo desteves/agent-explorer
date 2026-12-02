@@ -328,14 +328,16 @@ Files: `.github/workflows/deploy.yml` (trigger, permissions, approval gate), `.g
    ```
 3. **Platform secrets and Atlas link** as in section 7 (the `secret set --from-file -` import and `atlas setup`). The
    pipeline does not read your `.env`.
-4. **GitHub settings** (Settings > Secrets and variables > Actions). Variables are not secret; the client id and secret go in the
-   **`production` environment**, which should require reviewers and allow only `v*.*.*` tags and `main`:
+4. **GitHub settings** (Settings > Secrets and variables > Actions). Variables are not secret; the client id and secret go in
+   **repository secrets** (this repo's plan does not support required reviewers on a private repo, so there is no approval
+   step: a `v*.*.*` tag push or a manual run on `main` deploys immediately). Where your plan supports environments, prefer a
+   `production` environment with required reviewers and a tag/`main` restriction, and uncomment `environment: production` in the workflow:
    ```bash
    cd "$REPO_ROOT"
    gh variable set AGENTENGINE_PROJECT_ID   --body "<project-id>"
    gh variable set AGENTENGINE_WORKSPACE_ID --body "<workspace-id>"
-   gh secret set AGENTENGINE_CLIENT_ID     --env production --body "<client-id>"
-   printf %s "<client-secret>" | gh secret set AGENTENGINE_CLIENT_SECRET --env production   # or omit stdin for a prompt
+   gh secret set AGENTENGINE_CLIENT_ID --body "<client-id>"
+   printf %s "<client-secret>" | gh secret set AGENTENGINE_CLIENT_SECRET   # or omit stdin for a prompt
    ```
 
 **Releasing**: pass the local gate, bump the version (`agentengine agent bump-version patch`, and keep `app_version` in

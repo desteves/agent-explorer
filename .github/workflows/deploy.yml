@@ -6,8 +6,10 @@
 #   Repository variables  (Settings > Secrets and variables > Actions > Variables):
 #     AGENTENGINE_PROJECT_ID     <placeholder: agentengine project id>
 #     AGENTENGINE_WORKSPACE_ID   <placeholder: id of an ARCHIVE-source workspace, printed by `agentengine init`>
-#   Environment "production"  (Settings > Environments): add required reviewers, restrict deployment
-#     to tags v*.*.* and the main branch, and store the secrets HERE (not as repository secrets):
+#   Repository secrets  (Settings > Secrets and variables > Actions > Secrets):
+#     NOTE: required-reviewer approval needs a plan that supports environments on private repos. If yours
+#     does, add `environment: production` to the job below, put these secrets in that environment, require
+#     reviewers, and restrict it to tags v*.*.* and main. Without it, the only gate is the trigger itself.
 #     AGENTENGINE_CLIENT_ID      <placeholder: service-account client id>
 #     AGENTENGINE_CLIENT_SECRET  <placeholder: service-account client secret>
 name: Deploy agent
@@ -31,7 +33,7 @@ jobs:
     name: Build and deploy
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: production            # approval gate + environment-scoped secrets
+    # environment: production          # enable where the plan supports required reviewers (see header)
     if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     steps:
       - name: Check out
