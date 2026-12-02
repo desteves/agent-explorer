@@ -26,7 +26,7 @@ sandboxes:
             - get_current_date
             - save_user_info
             - recall_user_info
-version: 1.0.0
+version: 1.0.1
 network:
     egress:
         - fqdn: grove-gateway-prod.azure-api.net
