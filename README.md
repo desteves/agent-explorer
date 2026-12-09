@@ -36,7 +36,7 @@ header to `Authorization: Bearer`, set a new `LLM_API_KEY` locally and as a plat
 | Full `scripts/predeploy.sh --isolated` run | Verified: ruff, pyright, `agent validate`, 8 unit tests, 5 isolated e2e (about 194 s) all passed in one run |
 | Deploy to the platform (`agentengine deploy --build`) | Verified 2026-12-02: build succeeded, deployment `v1.0.0 (r2)` reached `succeeded`, all components ready, health `available`. Deployed invoke with the date tool returned correctly. Deployed memory save and recall verified on `v1.0.1` (a second invoke with the same `user_id` returned the saved favorite color) |
 | `scripts/release.sh patch` (gate, bump, commit, confirm, deploy, tag) | Verified 2026-12-02: gate passed (8 unit, 5 isolated e2e), bumped to 1.0.1, deployed as `v1.0.1 (r3)` (`succeeded`), tag `v1.0.1` created. Deployed smoke test of 1.0.1 passed (date tool, memory recall) |
-| GitHub Actions deploy (`.github/`) | Partly verified 2026-12-02 to 12-08 (manual `workflow_dispatch` on `main`): token exchange, `archive-init`, S3 upload, build and deployment acceptance all work from a GitHub-hosted runner after fixing the service account IP lock and the `If-None-Match` upload header. The health wait timed out twice because the Atlas IP allow-list lacked the platform IPs (fixed with `atlas setup-ip-access`). A green end-to-end run is **not yet recorded here** |
+| GitHub Actions deploy (`.github/`) | Verified 2026-12-08: manual `workflow_dispatch` on `main` built and deployed `v1.0.1 (r9)` from a GitHub-hosted runner and the script reported the deployment healthy (run `48209825324`). The tag-triggered path (`v*.*.*` push) is **not run**. Earlier failures were a service account IP lock, a missing `If-None-Match` upload header, and Atlas not allowing the platform IPs |
 
 ## Repository layout
 
@@ -307,7 +307,7 @@ uncommitted changes, so commit before releasing.
 An alternative to deploying from your laptop with the CLI. It implements the platform's
 [Build from Your Own CI/CD Pipeline](https://www.mongodb.com/docs/agentengine/deploy/ci-cd/) guide: the workflow archives the
 agent directory, uploads it, builds it, deploys the build, and checks that **that** deployment is healthy. It authenticates
-with a project-scoped **service account** (not your personal login). **Not run yet**: every identifier below is a placeholder.
+with a project-scoped **service account** (not your personal login). Verified once by a manual run on `main`; the identifiers below are placeholders for your own.
 
 Files: `.github/workflows/deploy.yml` (trigger, permissions, approval gate), `.github/dependabot.yml` (action pin updates) and `.github/scripts/agentengine-deploy.sh`
 (the logic; lint it and dry-run it locally). A release tag `v<x.y.z>` or a manual run on `main` triggers a deploy.

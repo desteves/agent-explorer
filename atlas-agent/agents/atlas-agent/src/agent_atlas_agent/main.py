@@ -16,7 +16,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | 
 logger = logging.getLogger(__name__)
 load_dotenv()
 
-app = App(app_name="Atlas Agent", app_version="1.0.1")
+app = App(app_name="Atlas Agent", app_version="1.0.2")
 
 register(app)
 
