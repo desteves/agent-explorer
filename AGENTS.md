@@ -12,9 +12,10 @@ Never claim something works that README marks "not run".
 
 ## LLM provider
 
-The agent currently uses the **Grove gateway** (Azure OpenAI-compatible, `api-key` header, `LLM_API_KEY`) through LiteLLM in
-`llm.py`. **TODO: move to OpenRouter** (Bearer auth, new key and model name; update the platform secret). Until then, do not assume
-OpenRouter or plain OpenAI settings.
+`LLM_PROVIDER` (`openrouter` default on branch `feature/openrouter-llm`, or `grove`) selects the backend in `llm.py`.
+OpenRouter: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`. Grove (Azure OpenAI-compatible, `api-key` header): `LLM_API_KEY`,
+`OPENAI_BASE_URL`. Switch extraction config and egress with `scripts/set-llm-provider.sh`. OpenRouter is **not run** end to end
+until the user verifies it; do not claim otherwise.
 
 ## Hard rules
 

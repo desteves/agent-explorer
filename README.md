@@ -12,16 +12,25 @@ against its own Atlas cluster, with unit and end-to-end tests, a release flow, a
 **Using a coding agent?** Read [AGENTS.md](AGENTS.md) first. It has the rules (secrets, destructive
 commands, what is verified) and the exact commands.
 
-## LLM provider (current and planned)
+## LLM provider
 
-**Current:** the agent calls models through the **Grove gateway**, an Azure OpenAI-compatible endpoint (Azure API
-Management in front of Azure OpenAI), using LiteLLM (`openai/gpt-4o-mini`, `api_base` read from `OPENAI_BASE_URL`, auth via an
-`api-key` header, key in `LLM_API_KEY`). The gateway URL is treated as a **secret**: it lives in `.env` and as a platform secret,
-not in source. This is specific to this setup; see `src/agent_atlas_agent/llm.py`.
+`LLM_PROVIDER` selects the backend in `src/agent_atlas_agent/llm.py` (LiteLLM):
 
-**TODO: switch to OpenRouter.** Planned change: point `llm.py` at OpenRouter's OpenAI-compatible API, change the auth
-header to `Authorization: Bearer`, set a new `LLM_API_KEY` locally and as a platform secret
-(`agentengine secret set`), update the model name, and re-run the unit tests, the e2e suite and a deploy. Not started.
+- `openrouter` (default on this branch): `OPENROUTER_API_KEY` + `OPENROUTER_MODEL` (an OpenRouter model id, for example
+  `openai/gpt-4o-mini`). Bearer auth, no gateway URL needed.
+- `grove`: the Grove gateway (Azure OpenAI-compatible, `api-key` header). `LLM_API_KEY` + `OPENAI_BASE_URL` (the URL is a
+  **secret**: `.env` and a platform secret, not source). This is what the deployed v1.0.2 uses.
+
+Memory extraction and egress are literal values in `atlas-agent/project-config.yaml` and `agent.yaml`. Switch both with:
+
+```bash
+cd "$REPO_ROOT/atlas-agent/agents/atlas-agent" && scripts/set-llm-provider.sh openrouter <model>   # or: grove
+```
+
+then `agentengine secret set OPENROUTER_API_KEY --project-scope`, `agentengine memory configure && agentengine memory apply`,
+and redeploy. Memory extraction config is project-wide, so it changes for every agent in the project. Rollback: run the script
+with `grove`, re-apply memory config, redeploy the last good build. **OpenRouter is not run yet** (unit tests only); the
+`api_key_secret: OPENROUTER_API_KEY` name for extraction is unverified against the platform.
 
 ## What is verified
 

@@ -75,26 +75,66 @@ def test_recall_user_info_found_and_not_found():
     assert missing["found"] is False
 
 
-def test_build_llm_requires_api_key(monkeypatch):
+def test_build_llm_rejects_unknown_provider(monkeypatch):
     from agent_atlas_agent.llm import build_llm
 
+    monkeypatch.setenv("LLM_PROVIDER", "nope")
+    with pytest.raises(RuntimeError, match="LLM_PROVIDER"):
+        build_llm()
+
+
+def test_build_llm_openrouter_requires_api_key(monkeypatch):
+    from agent_atlas_agent.llm import build_llm
+
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setenv("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY"):
+        build_llm()
+
+
+def test_build_llm_openrouter_requires_model(monkeypatch):
+    from agent_atlas_agent.llm import build_llm
+
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    with pytest.raises(RuntimeError, match="OPENROUTER_MODEL"):
+        build_llm()
+
+
+def test_build_llm_openrouter_is_default_and_builds(monkeypatch):
+    from agent_atlas_agent.llm import build_llm
+
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+    assert build_llm().model == "openrouter/openai/gpt-4o-mini"
+
+
+def test_build_llm_grove_requires_api_key(monkeypatch):
+    from agent_atlas_agent.llm import build_llm
+
+    monkeypatch.setenv("LLM_PROVIDER", "grove")
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="LLM_API_KEY"):
         build_llm()
 
 
-def test_build_llm_requires_base_url(monkeypatch):
+def test_build_llm_grove_requires_base_url(monkeypatch):
     from agent_atlas_agent.llm import build_llm
 
+    monkeypatch.setenv("LLM_PROVIDER", "grove")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     with pytest.raises(RuntimeError, match="OPENAI_BASE_URL"):
         build_llm()
 
 
-def test_build_llm_with_key_builds(monkeypatch):
+def test_build_llm_grove_builds(monkeypatch):
     from agent_atlas_agent.llm import build_llm
 
+    monkeypatch.setenv("LLM_PROVIDER", "grove")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_BASE_URL", "https://llm.example.invalid/v1")
     assert build_llm() is not None
