@@ -29,8 +29,10 @@ cd "$REPO_ROOT/atlas-agent/agents/atlas-agent" && scripts/set-llm-provider.sh op
 
 then `agentengine secret set OPENROUTER_API_KEY --project-scope`, `agentengine memory configure && agentengine memory apply`,
 and redeploy. Memory extraction config is project-wide, so it changes for every agent in the project. Rollback: run the script
-with `grove`, re-apply memory config, redeploy the last good build. **OpenRouter is not run yet** (unit tests only); the
-`api_key_secret: OPENROUTER_API_KEY` name for extraction is unverified against the platform.
+with `grove`, re-apply memory config, redeploy the last good build. **OpenRouter verified locally only:** `scripts/predeploy.sh --isolated` passed (5 e2e tests, 2026-12-09) with
+`OPENROUTER_MODEL=openrouter/free`. Not run on the platform: the cloud deploy, `memory configure/apply`, and the
+`api_key_secret: OPENROUTER_API_KEY` name for extraction are unverified. Free models need guardrails/ZDR settings that allow them,
+and free-model limits are 20 requests/minute and 50/day (1000/day after about $10 of credits).
 
 ## What is verified
 

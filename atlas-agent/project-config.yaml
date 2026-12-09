@@ -26,7 +26,7 @@ memory:
   #   agentengine secret set LLM_API_KEY --sync
   extraction_llm:
     provider: openai
-    model: openai/gpt-4o-mini
+    model: openrouter/free
     base_url: https://openrouter.ai/api/v1
     api_key_secret: OPENROUTER_API_KEY
 
