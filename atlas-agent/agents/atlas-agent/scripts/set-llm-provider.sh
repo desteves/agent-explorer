@@ -30,7 +30,7 @@ if provider == "openrouter":
         "    provider: openai\n"
         f"    model: {model}\n"
         "    base_url: https://openrouter.ai/api/v1\n"
-        "    api_key_secret: OPENROUTER_API_KEY\n"
+        "    api_key_secret: OPENAI_API_KEY\n"
     )
     fqdn = "openrouter.ai"
 else:

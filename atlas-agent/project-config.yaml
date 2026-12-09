@@ -28,7 +28,7 @@ memory:
     provider: openai
     model: openrouter/free
     base_url: https://openrouter.ai/api/v1
-    api_key_secret: OPENROUTER_API_KEY
+    api_key_secret: OPENAI_API_KEY
 
   background_extraction:
     # Snapshot promotion

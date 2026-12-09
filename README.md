@@ -27,11 +27,12 @@ Memory extraction and egress are literal values in `atlas-agent/project-config.y
 cd "$REPO_ROOT/atlas-agent/agents/atlas-agent" && scripts/set-llm-provider.sh openrouter <model>   # or: grove
 ```
 
-then `agentengine secret set OPENROUTER_API_KEY --project-scope`, `agentengine memory configure && agentengine memory apply`,
+then set the secrets (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `LLM_PROVIDER`, and `OPENAI_API_KEY` holding the same OpenRouter key: the
+platform only accepts fixed names for `extraction_llm.api_key_secret`, so extraction reads `OPENAI_API_KEY`), `agentengine memory configure && agentengine memory apply`,
 and redeploy. Memory extraction config is project-wide, so it changes for every agent in the project. Rollback: run the script
 with `grove`, re-apply memory config, redeploy the last good build. **OpenRouter verified locally only:** `scripts/predeploy.sh --isolated` passed (5 e2e tests, 2026-12-09) with
 `OPENROUTER_MODEL=openrouter/free`. Not run on the platform: the cloud deploy, `memory configure/apply`, and the
-`api_key_secret: OPENROUTER_API_KEY` name for extraction are unverified. Free models need guardrails/ZDR settings that allow them,
+extraction key (`api_key_secret: OPENAI_API_KEY`) are unverified. `OPENROUTER_API_KEY` is rejected there. Free models need guardrails/ZDR settings that allow them,
 and free-model limits are 20 requests/minute and 50/day (1000/day after about $10 of credits).
 
 ## What is verified
