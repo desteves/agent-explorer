@@ -26,10 +26,9 @@ memory:
   #   agentengine secret set LLM_API_KEY --sync
   extraction_llm:
     provider: openai
-    model: gpt-4o-mini
-    base_url: https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1
-    api_key_secret: LLM_API_KEY
-    auth_header: api-key
+    model: openrouter/free
+    base_url: https://openrouter.ai/api/v1
+    api_key_secret: OPENAI_API_KEY
 
   background_extraction:
     # Snapshot promotion
