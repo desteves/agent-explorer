@@ -48,6 +48,7 @@ and free-model limits are 20 requests/minute and 50/day (1000/day after about $1
 | Full `scripts/predeploy.sh --isolated` run | Verified: ruff, pyright, `agent validate`, 8 unit tests, 5 isolated e2e (about 194 s) all passed in one run |
 | Deploy to the platform (`agentengine deploy --build`) | Verified 2026-12-02: build succeeded, deployment `v1.0.0 (r2)` reached `succeeded`, all components ready, health `available`. Deployed invoke with the date tool returned correctly. Deployed memory save and recall verified on `v1.0.1` (a second invoke with the same `user_id` returned the saved favorite color) |
 | `scripts/release.sh patch` (gate, bump, commit, confirm, deploy, tag) | Verified 2026-12-02: gate passed (8 unit, 5 isolated e2e), bumped to 1.0.1, deployed as `v1.0.1 (r3)` (`succeeded`), tag `v1.0.1` created. Deployed smoke test of 1.0.1 passed (date tool, memory recall) |
+| OpenRouter provider (branch `feature/openrouter-llm`, v1.1.0) | Verified locally and in the cloud: full `scripts/predeploy.sh --isolated` passed 2026-12-09 (13 unit, 5 isolated e2e) with `OPENROUTER_MODEL=openrouter/free`. Platform: secrets stored; memory config rejected `OPENROUTER_API_KEY` as `api_key_secret` (fixed names only), so `OPENAI_API_KEY` is used; deployed as `v1.1.0 (r11)` (`deploy-2e056bb5`, succeeded). A cloud `agentengine invoke` called the date tool and returned 2026-12-10, so the agent runs on OpenRouter in the cloud. The free model's reasoning text leaked into the reply. Cloud memory extraction and the tag/GitHub Actions path are not verified |
 | GitHub Actions deploy (`.github/`) | Verified 2026-12-08 on a GitHub-hosted runner: a manual `workflow_dispatch` on `main` deployed `v1.0.1 (r9)`, and pushing tag `v1.0.2` triggered a run (`48212379666`) that checked the tag against `agent.yaml`, built, deployed (`deploy-e6c0d8cf`) and reported the deployment healthy. Earlier failures were a service account IP lock, a missing `If-None-Match` upload header, and Atlas not allowing the platform IPs |
 
 ## Repository layout
@@ -203,9 +204,15 @@ Configure `atlas-agent/agents/atlas-agent/.env` (gitignored; `env.example` lists
 ```
 MONGODB_URI=<from terraform output>
 VOYAGE_API_KEY=<voyage key>
-LLM_API_KEY=<llm key>
-OPENAI_BASE_URL=<llm gateway base url; treated as a secret>
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=<openrouter key>
+OPENROUTER_MODEL=<openrouter model id, for example openrouter/free>
+# Grove only (LLM_PROVIDER=grove):
+# LLM_API_KEY=<llm key>
+# OPENAI_BASE_URL=<llm gateway base url; treated as a secret>
 ```
+
+If a `.env` value contains `&` (for example `MONGODB_URI`), quote it or do not `source` the file; use `grep`/`cut` to read single keys.
 
 In `dev.yaml`, use the Atlas cluster instead of a local MongoDB container:
 
@@ -261,12 +268,20 @@ The platform does not keep your git history, so the git tag is what maps a deplo
   cd "$REPO_ROOT/atlas-agent/agents/atlas-agent"
   agentengine init --org-id <org-id> --project-id <project-id>
   ```
-- Set the secrets without prompts: import the three keys from your gitignored `.env` over stdin (nothing is echoed;
-  memory extraction needs `LLM_API_KEY` and `VOYAGE_API_KEY` at project scope):
+- Set the secrets without prompts (nothing is echoed; memory extraction needs `VOYAGE_API_KEY` and the LLM key at project scope).
+  Grove:
   ```bash
   cd "$REPO_ROOT/atlas-agent/agents/atlas-agent"
   grep -E '^(LLM_API_KEY|VOYAGE_API_KEY|MONGODB_URI|OPENAI_BASE_URL)=' .env | agentengine secret set --from-file - --on-empty error
   ```
+  OpenRouter (`.env` is not synced, so the model and provider must be platform secrets too; extraction reads `OPENAI_API_KEY`):
+  ```bash
+  cd "$REPO_ROOT/atlas-agent/agents/atlas-agent"
+  printf 'LLM_PROVIDER=openrouter\nOPENROUTER_MODEL=<model id>\n' | agentengine secret set --from-file - --on-empty error
+  printf 'OPENAI_API_KEY=%s\n' "$(grep -E '^OPENROUTER_API_KEY=' .env | cut -d= -f2- | tr -d '\n')" | agentengine secret set --from-file - --on-empty error
+  grep -E '^OPENROUTER_API_KEY=' .env | cut -d= -f2- | tr -d '\n' | agentengine secret set OPENROUTER_API_KEY --stdin
+  ```
+  `--from-file` cannot take a NAME; a single named secret uses `--stdin`. `--sync` can time out after 10 minutes (the values are still stored).
 - Deploy's pre-check needs a valid `network.egress` policy in `agent.yaml`, and a linked Atlas cluster whose
   `MONGODB_URI` secret matches a live cluster (`agentengine atlas setup`; add `--yes` to accept the Atlas defaults and IP access-list changes without prompts). Add the deployed runtime's egress IPs to
   the Atlas access list.
@@ -439,7 +454,8 @@ This deletes the cluster and its data. `agentengine dev stop` stops local contai
 ## Security
 
 - This project is licensed under the [Apache License 2.0](LICENSE).
-- The LLM gateway URL (`OPENAI_BASE_URL`) is treated as a secret: keep it out of source, logs and chat. Its hostname still appears in `agent.yaml` (egress policy) and `project-config.yaml` (memory extraction), which the platform needs as plain values.
+- GitHub Actions needs no LLM secrets: the deployed agent reads its LLM settings from platform secrets, so only the Agent Engine service account secrets and project/workspace variables belong in GitHub. Do not add the OpenRouter key there.
+- The LLM gateway URL (`OPENAI_BASE_URL`, Grove only) is treated as a secret: keep it out of source, logs and chat. Its hostname still appears in `agent.yaml` (egress policy) and `project-config.yaml` (memory extraction), which the platform needs as plain values.
 - Never commit `.env` files, `terraform.tfvars`, or Terraform state (state holds the generated database password).
   They are in `.gitignore`. Use a remote backend with encryption for shared state.
 - Pass keys through the environment or `.env`, never as command-line literals you save in docs or history.

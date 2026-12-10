@@ -14,8 +14,9 @@ Never claim something works that README marks "not run".
 
 `LLM_PROVIDER` (`openrouter` default on branch `feature/openrouter-llm`, or `grove`) selects the backend in `llm.py`.
 OpenRouter: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`. Grove (Azure OpenAI-compatible, `api-key` header): `LLM_API_KEY`,
-`OPENAI_BASE_URL`. Switch extraction config and egress with `scripts/set-llm-provider.sh`. OpenRouter is **not run** end to end
-until the user verifies it; do not claim otherwise.
+`OPENAI_BASE_URL`. Switch extraction config and egress with `scripts/set-llm-provider.sh`. OpenRouter passed the local gate (`predeploy.sh --isolated`, 2026-12-09) and deployed as v1.1.0 (r11); a cloud invoke used the date tool.
+Cloud memory extraction is not confirmed. The platform accepts only fixed
+`extraction_llm.api_key_secret` names, so extraction uses `OPENAI_API_KEY` (holding the OpenRouter key). GitHub Actions needs no LLM secrets.
 
 ## Hard rules
 
